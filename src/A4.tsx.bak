@@ -1,0 +1,149 @@
+import { useRef, useState } from 'react'
+import './App.css'
+import { Canvas, useFrame } from '@react-three/fiber'
+import { OrbitControls } from '@react-three/drei'
+import { add, norm, pow, diag, factorial, format, index, map, matrix, multiply, ones, range, sqrt } from 'mathjs'
+import { Mesh } from 'three'
+
+
+function App() {
+  const start = [1,0.618034,-0.472136];
+  return (
+    <>
+      <div style={{width:"100dvh",height:"100dvh"}}>
+       <Canvas>
+        <OrbitControls/>
+        <ambientLight intensity={1} />
+        <directionalLight color="red" position={[0, 0, 5]} />
+        <Vertices p={[0,1,0.5]}/>
+        <Struts p0={[0,1,0.5]} />
+        <Cables p0={[0,1,0.5]} />
+       </Canvas>
+      </div>
+    </>
+  )
+}
+
+function Vertex({p}){
+  return(
+    <mesh position={[p.x,p.y,p.z]}>
+      <sphereGeometry  args={[0.05, 32, 32]} />
+      <meshStandardMaterial color={"blue"}/>
+    </mesh>
+  );
+}
+
+function Vertices({p}){
+  console.log(p);
+  const A= matrix([[0,1,0],[0,0,-1],[-1,0,0]]);
+  const B= matrix([[1,0,0],[0,-1,0],[0,0,-1]]);
+  const C= matrix([[-1,0,0],[0,1,0],[0,0,-1]]);
+  //追加
+  //const tau= (1+Math.sqrt(5))/2;
+  //const dtau= (1-Math.sqrt(5))/2;
+  //const D= matrix([[1/2,tau/2,dtau/2],[-tau/2,-dtau/2,-1/2],[dtau/2,1/2,tau/2]]);
+
+  const points=[]; 
+  for(let a of [0,1,2]){
+    for(let b of [0,1]){
+      for(let c of [0,1]){
+        //for(let d of [0,1,2,3,4]){
+          let M = multiply(pow(A,a),multiply(pow(B,b),(pow(C,c))));
+        //console.log(const A= matrix({[0,1,0],[0,0,-1],[-1,0,0]}):));
+        points.push(multiply(M,matrix(p)).valueOf());
+        //}
+      }
+    }
+  }
+  return points.map(pt=><Vertex p={{x:pt[0],y:pt[1],z:pt[2]}}/>);
+}
+
+
+
+function makeMatrix(){
+
+  const A= matrix([[0,1,0],[0,0,-1],[-1,0,0]]);
+  const B= matrix([[1,0,0],[0,-1,0],[0,0,-1]]);
+  const C= matrix([[-1,0,0],[0,1,0],[0,0,-1]]);
+
+  const matrices=[]; 
+  for(let a of [0,1,2]){
+    for(let b of [0,1]){
+      for(let c of [0,1]){
+        //for(let d of [0,1,2,3,4]){
+          let M = multiply(pow(A,a),multiply(pow(B,b),(pow(C,c))));
+        //console.log(const A= matrix({[0,1,0],[0,0,-1],[-1,0,0]}):));
+        matrices.push(M);
+        //}
+      }
+    }
+  }
+
+  return(matrices);
+}
+
+function Strut({p,q}){
+  console.log(p,q);
+  const ref = useRef();
+  const v = [q[0]-p[0],q[1]-p[1],q[2]-p[2]];
+  const m = [(q[0]+p[0])/2,(q[1]+p[1])/2,(q[2]+p[2])/2];
+  console.log(m);
+  let theta = Math.atan(v[2]/v[1]);
+  
+  if (Math.abs(v[1])<0.001){
+    theta = Math.PI/2;
+  }
+  const phi = Math.acos((v[1]*Math.cos(theta)+v[2]*Math.sin(theta))/norm(v,2));
+  return(
+    <mesh position={m} rotation={[theta,0,phi]} ref={ref}>
+      <cylinderGeometry  args={[0.05,0.05,norm(v,2),32]} />
+      <meshStandardMaterial color={"yellow"}/>
+    </mesh>
+  );
+}
+
+function Struts({p0}){
+  const S= matrix([[-1,0,0],[0,-1,0],[0,0,1]]);
+  const matrices = makeMatrix();
+  return matrices.map(M=><Strut p={multiply(M,p0).valueOf()}
+                                q={multiply(multiply(M,S),p0).valueOf()}/>);                               
+}
+
+function Cable({p,q}){
+  console.log(p,q);
+  const v = [q[0]-p[0],q[1]-p[1],q[2]-p[2]];
+  const m = [(q[0]+p[0])/2,(q[1]+p[1])/2,(q[2]+p[2])/2];
+  console.log(m);
+  let theta = Math.atan(v[2]/v[1]);
+  //let theta = Math.asin(v[2]/Math.sqrt(v[1]*v[1]+v[2]*v[2]));
+  
+  if (Math.abs(v[1])<0.001){
+    theta = Math.PI/2;
+  }
+  const phi = Math.acos((v[1]*Math.cos(theta)+v[2]*Math.sin(theta))/norm(v,2));
+  let sgn = 1;
+  if (v[0]>0){
+    sgn =-1;
+  }
+
+  console.log(theta,phi)
+  return(
+    <mesh position={m} rotation={[theta,0,sgn*phi]} >
+      <cylinderGeometry  args={[0.01,0.01,norm(v,2),32]} />
+      <meshStandardMaterial color={"gray"}/>
+    </mesh>
+  );
+}
+
+function Cables({p0}){
+  const C1= matrix([[0,-1,0],[0,0,1],[-1,0,0]]);
+  const C2= matrix([[0,0,1],[1,0,0],[0,1,0]]);
+  const matrices = makeMatrix();
+  const c1 = matrices.map(M=><Cable p={multiply(M,p0).valueOf()}
+                                q={multiply(multiply(M,C1),p0).valueOf()}/>);                               
+  const c2 = matrices.map(M=><Cable p={multiply(M,p0).valueOf()}
+                                q={multiply(multiply(M,C2),p0).valueOf()}/>);
+                                
+  return(c1.concat(c2));
+}
+export default App

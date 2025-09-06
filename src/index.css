@@ -1,0 +1,10 @@
+
+html, body {
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
+canvas {
+  touch-action: none;
+}
+
